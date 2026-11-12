@@ -1457,8 +1457,31 @@ static void app_local_hw_begin() {
   pinMode(APP_PIN_DESK_LAMP_LED, OUTPUT);
   analogWrite(APP_PIN_DESK_LAMP_LED, 0);
   g_local_desk_lamp_written_level = 0;
+
   randomSeed((uint32_t)esp_random());
-  app_local_lamp_schedule_next(millis());
+
+  // Lamp is ON by default after every device startup.
+  g_local_desk_lamp_on = true;
+  g_lamp_flicker_active = false;
+
+  const uint32_t lampNow = millis();
+  app_local_lamp_schedule_next(lampNow);
+
+#if APP_DESK_LAMP_FLICKER_ENABLED && APP_DESK_LAMP_STARTUP_FLICKER_ENABLED
+  app_local_lamp_build_startup_burst();
+  app_local_lamp_start_burst(lampNow);
+  USBSerial.printf(
+    "[LAMP] Boot ON -> startup flicker, %u steps\n",
+    (unsigned int)g_lamp_flicker_count
+  );
+#else
+  app_local_lamp_write(APP_DESK_LAMP_LEVEL_ON);
+  USBSerial.println("[LAMP] Boot ON");
+#endif
+
+  if (!app_state_settings().demoDeskLampEnabled) {
+    app_state_set_desk_lamp_status(true, g_local_desk_lamp_on);
+  }
 
   app_local_sensor_bus_recover();
   g_local_sensor_bus_ready = Wire1.begin(APP_PIN_SENSOR_SDA, APP_PIN_SENSOR_SCL, APP_SENSOR_I2C_HZ);
